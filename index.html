@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<title>MediFlow MVP</title>
+<style>
+/* Layout: üstdə sekmələr, altında seçilmiş bölmə. Tək həkim, bir günlük cədvəl, sintetik məlumat. */
+:root{--bg:#F6EFEE;--paper:#FCF9F8;--ink:#3B2A2D;--body:#6A5457;--line:#E2D0D1;--accent:#A3283B;--tint:#F9ECEC;--chip:#EBDADB;--warn:#8A5B1F;--ok:#2F6B4F;--on-accent:#F6EFEE}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#241A1C;--paper:#2D2124;--ink:#EFE3E3;--body:#BBA6A8;--line:#47353A;--accent:#E0808F;--tint:#3A2528;--chip:#3C2D30;--warn:#D8A862;--ok:#7BC4A0;--on-accent:#241A1C;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#241A1C;--paper:#2D2124;--ink:#EFE3E3;--body:#BBA6A8;--line:#47353A;--accent:#E0808F;--tint:#3A2528;--chip:#3C2D30;--warn:#D8A862;--ok:#7BC4A0;--on-accent:#241A1C;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font-family:Inter,system-ui,sans-serif;font-size:16px;line-height:1.45;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:26px;color:var(--ink)}
+h2{margin:0 0 10px;font-size:18px;color:var(--ink)}
+.pill{font-size:13px;font-weight:600;background:var(--chip);color:var(--ink);border-radius:99px;padding:4px 12px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+button{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);padding:8px 14px;cursor:pointer}
+button.ghost{background:transparent;color:var(--accent)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{justify-content:space-between}
+.slot{border:1px solid var(--line);border-radius:10px;padding:12px}
+.slot.free{border-style:dashed;border-color:var(--accent);background:var(--tint)}
+.slot.filled{border-color:var(--accent);background:var(--tint)}
+.slot.done{opacity:.55}
+.t{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;width:56px}
+.tag{font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;background:var(--chip);color:var(--ink)}
+.tag.ok{background:var(--accent);color:var(--on-accent)}
+.cand{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.cand:first-child{border-top:0}
+.no{color:var(--warn)} .yes{color:var(--ok);font-weight:600}
+.msg{background:var(--chip);color:var(--ink);border-radius:12px 12px 12px 2px;padding:10px 12px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat b{display:block;font-size:30px;color:var(--accent);font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--chip);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.note{font-size:13px;margin:0}
+label{font-size:14px;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+input[type=text],input[type=number],input[type=time]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;align-items:end}
+.ck{flex-direction:row;align-items:center;gap:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)}
+th{color:var(--ink)}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>MediFlow</h1><span class="pill">MVP · sintetik məlumat</span></header>
+<nav id="nav" role="tablist"></nav>
+<div id="view"></div>
+<p class="note">Qayda əsaslı uyğunlaşdırma. Məlumat bu brauzerdə saxlanır. Real pasiyent məlumatı daxil etməyin.</p>
+</div>
+<script>
+var KEY="mediflow-mvp-v1",PRICE=49,MARGIN=35;
+function seed(){return{tab:"sched",now:"14:20",doc:"Dr. Nərmin",nid:10,offers:0,accepted:0,log:[],
+slots:[{id:1,t:"11:00",who:"Pasiyent X",min:30,st:"done"},{id:2,t:"13:00",who:"Pasiyent W",min:45,st:"done"},{id:3,t:"15:00",who:"Pasiyent Y",min:45,st:"booked"},{id:4,t:"16:30",who:"Pasiyent Z",min:30,st:"booked"}],
+wait:[{id:1,n:"Pasiyent A",min:30,lab:false,doc:true,cons:true,trav:20,ns:0,days:6},{id:2,n:"Pasiyent B",min:60,lab:true,doc:true,cons:true,trav:15,ns:0,days:4},{id:3,n:"Pasiyent C",min:40,lab:true,doc:true,cons:true,trav:20,ns:0,days:3},{id:4,n:"Pasiyent D",min:40,lab:true,doc:true,cons:true,trav:20,ns:2,days:9}]}}
+var S;
+try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
+if(!S||!S.slots)S=seed();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function mins(t){var a=t.split(":");return (+a[0])*60+(+a[1]||0)}
+function until(s){return mins(s.t)-mins(S.now)}
+function score(p){return Math.max(0,100-20*p.ns)}
+function why(p,s){var r=[];
+if(p.min>s.min)r.push("Müalicə "+p.min+" dəq, vaxt "+s.min+" dəq");
+if(!p.lab)r.push("Laboratoriya işi gəlməyib");
+if(!p.doc)r.push("Həkim təsdiqi yoxdur");
+if(!p.cons)r.push("Razılıq yoxdur");
+if(p.trav>until(s))r.push("Gəlməyə vaxt çatmır");
+if((s.dec||[]).indexOf(p.id)>=0)r.push("Təklifi rədd edib");
+return r}
+function ranked(s){var all=S.wait.map(function(p){return{p:p,r:why(p,s)}});
+var ok=all.filter(function(x){return!x.r.length}).sort(function(a,b){return score(b.p)-score(a.p)||b.p.days-a.p.days});
+var bad=all.filter(function(x){return x.r.length});return ok.concat(bad)}
+function pick(s){var l=ranked(s);if(l.length&&!l[0].r.length){s.cand=l[0].p.id;s.st="offered";S.offers++}else{s.cand=null;s.st="free"}}
+function pat(id){return S.wait.filter(function(p){return p.id===id})[0]}
+function act(a,id,x){var s=S.slots.filter(function(q){return q.id===id})[0];
+if(a==="cancel"){s.st="free";s.dec=[];pick(s)}
+else if(a==="yes"){s.st="accepted";S.accepted++}
+else if(a==="no"||a==="rej"){s.dec=(s.dec||[]).concat([s.cand]);pick(s)}
+else if(a==="ok"){var p=pat(s.cand);s.st="filled";s.who=p.n;s.min=p.min;S.log.push({t:s.t,who:p.n,min:p.min});S.wait=S.wait.filter(function(q){return q.id!==p.id})}
+save();draw()}
+function msg(s){return "Salam! Bu gün saat "+s.t+"-da həkim vaxtı boşaldı. Gələ bilərsiniz? Cavab: BƏLİ və ya XEYR."}
+function slotView(s){var h='<div class="slot '+(s.st==="free"||s.st==="offered"||s.st==="accepted"?"free":s.st)+'"><div class="row sp"><div class="row"><span class="t">'+s.t+'</span><span>'+esc(s.who)+' · '+s.min+' dəq</span></div>';
+var stt={done:"keçib",booked:"dolu",free:"boş",offered:"təklif göndərildi",accepted:"həkim təsdiqi gözlənilir",filled:"əlavə qəbul baş tutdu"}[s.st];
+h+='<span class="tag'+(s.st==="filled"?" ok":"")+'">'+stt+'</span></div>';
+if(s.st==="booked"&&until(s)>0)h+='<div class="row" style="margin-top:8px"><button class="ghost" data-a="cancel" data-id="'+s.id+'">Pasiyent ləğv etdi</button></div>';
+if(s.st==="free"||s.st==="offered"||s.st==="accepted"){
+h+='<div style="margin-top:10px"><div class="note" style="margin-bottom:4px">Boşalan vaxt: '+s.t+', '+s.min+' dəq · vaxta qədər '+until(s)+' dəq</div>';
+ranked(s).forEach(function(x,i){var top=s.cand===x.p.id;h+='<div class="cand"><span>'+(top?"<b>":"")+esc(x.p.n)+(top?"</b>":"")+' · '+x.p.min+' dəq · bal '+score(x.p)+'</span><span class="'+(x.r.length?"no":"yes")+'">'+(x.r.length?esc(x.r.join(", ")):(top?"Seçildi":"Uyğun"))+'</span></div>'});
+if(s.st==="free")h+='<p class="note">Uyğun namizəd yoxdur. Gözləmə siyahısına pasiyent əlavə edin.</p>';
+if(s.st==="offered"){var p=pat(s.cand);h+='<div class="msg" style="margin-top:8px">'+esc(msg(s))+'</div><p class="note">Mesajda diaqnoz və prosedur yoxdur. Göndərilən: '+esc(p.n)+'</p><div class="row" style="margin-top:6px"><button data-a="yes" data-id="'+s.id+'">Pasiyent “BƏLİ” dedi</button><button class="ghost" data-a="no" data-id="'+s.id+'">Pasiyent “XEYR” dedi</button></div>'}
+if(s.st==="accepted")h+='<p class="note" style="margin-top:6px">Pasiyent razılaşdı. "Həkim təsdiqi" bölməsində təsdiqlənməlidir.</p>';
+h+='</div>'}
+return h+'</div>'}
+function drawSched(){var h='<div class="box stack"><div class="row sp"><h2 style="margin:0">'+esc(S.doc)+' · bu gün</h2><label class="ck">Demo saatı <input type="time" id="now" value="'+S.now+'" style="width:140px"></label></div>';
+S.slots.forEach(function(s){h+=slotView(s)});return h+'</div>'}
+function drawWait(){var h='<div class="box stack"><h2>Gözləmə siyahısı (müalicəsi davam edən, tarixsiz pasiyentlər)</h2><div class="scroll"><table><tr><th>Ad</th><th>Müddət</th><th>Lab</th><th>Həkim</th><th>Razılıq</th><th>Yol</th><th>Bal</th><th></th></tr>';
+S.wait.forEach(function(p){h+='<tr><td>'+esc(p.n)+'</td><td>'+p.min+' dəq</td><td>'+(p.lab?"bəli":"xeyr")+'</td><td>'+(p.doc?"bəli":"xeyr")+'</td><td>'+(p.cons?"bəli":"xeyr")+'</td><td>'+p.trav+' dəq</td><td>'+score(p)+'</td><td><button class="ghost" data-del="'+p.id+'">Sil</button></td></tr>'});
+h+='</table></div><h2 style="margin-top:6px">Pasiyent əlavə et</h2><form id="f" class="form"><label>Ad<input type="text" id="fn" required></label><label>Müalicə (dəq)<input type="number" id="fm" min="10" max="180" value="30"></label><label>Yol (dəq)<input type="number" id="ft" min="0" max="120" value="20"></label><label>Keçmiş gəlməmə<input type="number" id="fs" min="0" max="9" value="0"></label><label class="ck"><input type="checkbox" id="fl" checked>Lab işi hazır</label><label class="ck"><input type="checkbox" id="fd" checked>Həkim təsdiqi</label><label class="ck"><input type="checkbox" id="fc" checked>Razılıq var</label><button type="submit">Əlavə et</button></form><p class="note">Bal: 100 − 20 × keçmiş gəlməmə. Bərabər uyğunluqda yüksək bal irəli düşür.</p></div>';return h}
+function pendingDoc(){return S.slots.filter(function(s){return s.st==="accepted"})}
+function drawDoc(){var l=pendingDoc(),h='<div class="box stack"><h2>'+esc(S.doc)+': təsdiq gözləyənlər</h2>';
+if(!l.length)h+='<p class="note">Təsdiq gözləyən təklif yoxdur.</p>';
+l.forEach(function(s){var p=pat(s.cand);h+='<div class="slot"><div><b>'+esc(p.n)+'</b> → '+s.t+' ('+p.min+' dəq)</div><p class="note">Laboratoriya işi hazır, müddət uyğundur, pasiyent gələ bilir (yol '+p.trav+' dəq), razılıq var.</p><div class="row" style="margin-top:6px"><button data-a="ok" data-id="'+s.id+'">Təsdiqlə</button><button class="ghost" data-a="rej" data-id="'+s.id+'">Rədd et</button></div></div>'});return h+'</div>'}
+function drawRep(){var n=S.log.length,mn=S.log.reduce(function(a,x){return a+x.min},0),need=Math.ceil(PRICE/MARGIN),pc=Math.min(100,Math.round(n/need*100));
+var h='<div class="box stack"><h2>Hesabat: adi prosesdən əlavə nəticə</h2><div class="grid"><div class="stat"><b>'+n+'</b>əlavə qəbul</div><div class="stat"><b>'+mn+'</b>dəq doldurulub</div><div class="stat"><b>'+(n*MARGIN)+'</b>AZN təxmini gəlir</div><div class="stat"><b>'+(S.offers?Math.round(S.accepted/S.offers*100):0)+'%</b>təklif qəbul faizi ('+S.accepted+'/'+S.offers+')</div></div>';
+h+='<div><div class="row sp"><span>'+PRICE+' AZN-lik aylıq paketin ödənməsi</span><b style="color:var(--ink)">'+Math.min(n,need)+'/'+need+' əlavə qəbul</b></div><div class="bar"><i style="width:'+pc+'%"></i></div>'+(n>=need?'<p class="note yes">Paket özünü ödəyib.</p>':'<p class="note">Bir əlavə qəbul təxminən '+MARGIN+' AZN gəlir gətirir (təxmini).</p>')+'</div>';
+if(n){h+='<table><tr><th>Saat</th><th>Pasiyent</th><th>Müddət</th></tr>';S.log.forEach(function(x){h+='<tr><td>'+x.t+'</td><td>'+esc(x.who)+'</td><td>'+x.min+' dəq</td></tr>'});h+='</table>'}
+return h+'<p class="note">Say yalnız həkim təsdiqindən sonra artır.</p><div><button class="ghost" id="reset">Demonu sıfırla</button></div></div>'}
+function draw(){var tabs=[["sched","Cədvəl"],["wait","Gözləmə siyahısı"],["doc","Həkim təsdiqi"+(pendingDoc().length?" ("+pendingDoc().length+")":"")],["rep","Hesabat"]];
+document.getElementById("nav").innerHTML=tabs.map(function(t){return '<button role="tab" aria-selected="'+(S.tab===t[0])+'" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join("");
+document.getElementById("view").innerHTML={sched:drawSched,wait:drawWait,doc:drawDoc,rep:drawRep}[S.tab]()}
+document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+if(b.dataset.tab){S.tab=b.dataset.tab;save();draw()}
+else if(b.dataset.a)act(b.dataset.a,+b.dataset.id)
+else if(b.dataset.del){S.wait=S.wait.filter(function(p){return p.id!==+b.dataset.del});save();draw()}
+else if(b.id==="reset"){S=seed();save();draw()}});
+document.addEventListener("change",function(e){if(e.target.id==="now"&&e.target.value){S.now=e.target.value;save();draw()}});
+document.addEventListener("submit",function(e){if(e.target.id!=="f")return;e.preventDefault();
+var g=function(i){return document.getElementById(i)};var n=g("fn").value.trim();if(!n)return;
+S.wait.push({id:S.nid++,n:n,min:+g("fm").value||30,trav:+g("ft").value||0,ns:+g("fs").value||0,lab:g("fl").checked,doc:g("fd").checked,cons:g("fc").checked,days:1});save();draw()});
+draw();
+</script>
+</body>
+</html>
