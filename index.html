@@ -68,13 +68,15 @@ function seed(){return{tab:"sched",now:"14:20",doc:"Dr. Nərmin",nid:10,offers:0
 slots:[{id:1,t:"11:00",who:"Pasiyent X",min:30,st:"done"},{id:2,t:"13:00",who:"Pasiyent W",min:45,st:"done"},{id:3,t:"15:00",who:"Pasiyent Y",min:45,st:"booked"},{id:4,t:"16:30",who:"Pasiyent Z",min:30,st:"booked"}],
 wait:[{id:1,n:"Pasiyent A",min:30,lab:false,doc:true,cons:true,trav:20,ns:0,days:6},{id:2,n:"Pasiyent B",min:60,lab:true,doc:true,cons:true,trav:15,ns:0,days:4},{id:3,n:"Pasiyent C",min:40,lab:true,doc:true,cons:true,trav:20,ns:0,days:3},{id:4,n:"Pasiyent D",min:40,lab:true,doc:true,cons:true,trav:20,ns:2,days:9}]}}
 var S;
-try{S=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){S=null}
+try{localStorage.removeItem(KEY)}catch(e){}S=null
 if(!S||!S.slots)S=seed();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function mins(t){var a=t.split(":");return (+a[0])*60+(+a[1]||0)}
 function until(s){return mins(s.t)-mins(S.now)}
-function score(p){return Math.max(0,100-20*p.ns)}
+function score(p){return p.ns<=1?100:Math.max(0,100-30*(p.ns-1))}
+var NOTE="";
+function status(p){return p.ns===0?"yaxşı":p.ns===1?"xəbərdarlıq":"risk"}
 function why(p,s){var r=[];
 if(p.min>s.min)r.push("Müalicə "+p.min+" dəq, vaxt "+s.min+" dəq");
 if(!p.lab)r.push("Laboratoriya işi gəlməyib");
@@ -101,7 +103,7 @@ h+='<span class="tag'+(s.st==="filled"?" ok":"")+'">'+stt+'</span></div>';
 if(s.st==="booked"&&until(s)>0)h+='<div class="row" style="margin-top:8px"><button class="ghost" data-a="cancel" data-id="'+s.id+'">Pasiyent ləğv etdi</button></div>';
 if(s.st==="free"||s.st==="offered"||s.st==="accepted"){
 h+='<div style="margin-top:10px"><div class="note" style="margin-bottom:4px">Boşalan vaxt: '+s.t+', '+s.min+' dəq · vaxta qədər '+until(s)+' dəq</div>';
-ranked(s).forEach(function(x,i){var top=s.cand===x.p.id;h+='<div class="cand"><span>'+(top?"<b>":"")+esc(x.p.n)+(top?"</b>":"")+' · '+x.p.min+' dəq · bal '+score(x.p)+'</span><span class="'+(x.r.length?"no":"yes")+'">'+(x.r.length?esc(x.r.join(", ")):(top?"Seçildi":"Uyğun"))+'</span></div>'});
+ranked(s).forEach(function(x,i){var top=s.cand===x.p.id;h+='<div class="cand"><span>'+(top?"<b>":"")+esc(x.p.n)+(top?"</b>":"")+' · '+x.p.min+' dəq · skor '+score(x.p)+'</span><span class="'+(x.r.length?"no":"yes")+'">'+(x.r.length?esc(x.r.join(", ")):(top?"Seçildi":"Uyğun"))+'</span></div>'});
 if(s.st==="free")h+='<p class="note">Uyğun namizəd yoxdur. Gözləmə siyahısına pasiyent əlavə edin.</p>';
 if(s.st==="offered"){var p=pat(s.cand);h+='<div class="msg" style="margin-top:8px">'+esc(msg(s))+'</div><p class="note">Mesajda diaqnoz və prosedur yoxdur. Göndərilən: '+esc(p.n)+'</p><div class="row" style="margin-top:6px"><button data-a="yes" data-id="'+s.id+'">Pasiyent “BƏLİ” dedi</button><button class="ghost" data-a="no" data-id="'+s.id+'">Pasiyent “XEYR” dedi</button></div>'}
 if(s.st==="accepted")h+='<p class="note" style="margin-top:6px">Pasiyent razılaşdı. "Həkim təsdiqi" bölməsində təsdiqlənməlidir.</p>';
@@ -109,9 +111,9 @@ h+='</div>'}
 return h+'</div>'}
 function drawSched(){var h='<div class="box stack"><div class="row sp"><h2 style="margin:0">'+esc(S.doc)+' · bu gün</h2><label class="ck">Demo saatı <input type="time" id="now" value="'+S.now+'" style="width:140px"></label></div>';
 S.slots.forEach(function(s){h+=slotView(s)});return h+'</div>'}
-function drawWait(){var h='<div class="box stack"><h2>Gözləmə siyahısı (müalicəsi davam edən, tarixsiz pasiyentlər)</h2><div class="scroll"><table><tr><th>Ad</th><th>Müddət</th><th>Lab</th><th>Həkim</th><th>Razılıq</th><th>Yol</th><th>Bal</th><th></th></tr>';
-S.wait.forEach(function(p){h+='<tr><td>'+esc(p.n)+'</td><td>'+p.min+' dəq</td><td>'+(p.lab?"bəli":"xeyr")+'</td><td>'+(p.doc?"bəli":"xeyr")+'</td><td>'+(p.cons?"bəli":"xeyr")+'</td><td>'+p.trav+' dəq</td><td>'+score(p)+'</td><td><button class="ghost" data-del="'+p.id+'">Sil</button></td></tr>'});
-h+='</table></div><h2 style="margin-top:6px">Pasiyent əlavə et</h2><form id="f" class="form"><label>Ad<input type="text" id="fn" required></label><label>Müalicə (dəq)<input type="number" id="fm" min="10" max="180" value="30"></label><label>Yol (dəq)<input type="number" id="ft" min="0" max="120" value="20"></label><label>Keçmiş gəlməmə<input type="number" id="fs" min="0" max="9" value="0"></label><label class="ck"><input type="checkbox" id="fl" checked>Lab işi hazır</label><label class="ck"><input type="checkbox" id="fd" checked>Həkim təsdiqi</label><label class="ck"><input type="checkbox" id="fc" checked>Razılıq var</label><button type="submit">Əlavə et</button></form><p class="note">Bal: 100 − 20 × keçmiş gəlməmə. Bərabər uyğunluqda yüksək bal irəli düşür.</p></div>';return h}
+function drawWait(){var h='<div class="box stack"><h2>Gözləmə siyahısı və etibarlılıq skoru</h2><div class="scroll"><table><tr><th>Ad</th><th>Müddət</th><th>Lab</th><th>Həkim</th><th>Razılıq</th><th>Yol</th><th>Skor</th><th>Status</th><th></th></tr>';
+S.wait.forEach(function(p){h+='<tr><td>'+esc(p.n)+'</td><td>'+p.min+' dəq</td><td>'+(p.lab?"bəli":"xeyr")+'</td><td>'+(p.doc?"bəli":"xeyr")+'</td><td>'+(p.cons?"bəli":"xeyr")+'</td><td>'+p.trav+' dəq</td><td>'+score(p)+'</td><td>'+status(p)+'</td><td><button class="ghost" data-ns="'+p.id+'">Gəlmədi</button> <button class="ghost" data-del="'+p.id+'">Sil</button></td></tr>'});
+h+='</table></div><h2 style="margin-top:6px">Pasiyent əlavə et</h2><form id="f" class="form"><label>Ad<input type="text" id="fn" required></label><label>Müalicə (dəq)<input type="number" id="fm" min="10" max="180" value="30"></label><label>Yol (dəq)<input type="number" id="ft" min="0" max="120" value="20"></label><label>Keçmiş gəlməmə<input type="number" id="fs" min="0" max="9" value="0"></label><label class="ck"><input type="checkbox" id="fl" checked>Lab işi hazır</label><label class="ck"><input type="checkbox" id="fd" checked>Həkim təsdiqi</label><label class="ck"><input type="checkbox" id="fc" checked>Razılıq var</label><button type="submit">Əlavə et</button></form><p class="note">Etibarlılıq skoru: hər pasiyent 100-dən başlayır. İlk gəlməməyə xəbərdarlıq verilir (skor düşmür), sonrakı hər gəlməmədə skor 30 azalır. Uyğun namizədlər arasında yüksək skor irəli düşür.</p></div>';return (NOTE?'<div class="box"><div class="msg">'+esc(NOTE)+'</div></div>':'')+h}
 function pendingDoc(){return S.slots.filter(function(s){return s.st==="accepted"})}
 function drawDoc(){var l=pendingDoc(),h='<div class="box stack"><h2>'+esc(S.doc)+': təsdiq gözləyənlər</h2>';
 if(!l.length)h+='<p class="note">Təsdiq gözləyən təklif yoxdur.</p>';
@@ -127,6 +129,7 @@ document.getElementById("view").innerHTML={sched:drawSched,wait:drawWait,doc:dra
 document.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
 if(b.dataset.tab){S.tab=b.dataset.tab;save();draw()}
 else if(b.dataset.a)act(b.dataset.a,+b.dataset.id)
+else if(b.dataset.ns){var q=pat(+b.dataset.ns);q.ns++;NOTE=q.ns===1?q.n+': gəlmədi. WhatsApp xəbərdarlığı: "Bu qəbula gəlmədiniz. Təkrar olarsa, boşalan vaxt təkliflərində sıranız aşağı düşəcək." Skor dəyişmədi (1 şans).':q.n+': təkrar gəlməmə. Skor '+score(q)+'-ə düşdü, boşalan vaxt təkliflərində geridə qalacaq.';save();draw()}
 else if(b.dataset.del){S.wait=S.wait.filter(function(p){return p.id!==+b.dataset.del});save();draw()}
 else if(b.id==="reset"){S=seed();save();draw()}});
 document.addEventListener("change",function(e){if(e.target.id==="now"&&e.target.value){S.now=e.target.value;save();draw()}});
